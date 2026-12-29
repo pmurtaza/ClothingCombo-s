@@ -1,0 +1,51 @@
+{
+ "name": "Clothing combinations",
+ "short_name": "Combos",
+ "description": "50 trouser colours, 250 shirt pairings, jackets and suits. Mix any shirt, trouser and jacket.",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "portrait-primary",
+ "background_color": "#FAFAF8",
+ "theme_color": "#15171C",
+ "categories": [
+  "lifestyle",
+  "shopping"
+ ],
+ "icons": [
+  {
+   "src": "icons/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icons/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "icons/icon-maskable-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ],
+ "shortcuts": [
+  {
+   "name": "Main colours",
+   "url": "./#main"
+  },
+  {
+   "name": "Shirt finder",
+   "url": "./#shirts"
+  },
+  {
+   "name": "Suits & jackets",
+   "url": "./#suits"
+  },
+  {
+   "name": "Saved looks",
+   "url": "./#saved"
+  }
+ ]
+}

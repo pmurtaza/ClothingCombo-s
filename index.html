@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Clothing combinations</title>
+    <meta name="claude:search" content="A menswear colour-matching website and lookbook. Browse 50 trouser shades, each drawn on an illustrated man with its five recommended shirt colours, or freely mix any shirt, trouser and jacket in the outfit builder. Includes a shirt finder, suits and jackets page, saved looks and a guide. Black-and-white fashion editorial look with a menu bar.">
+    <meta name="description" content="50 trouser colours, 250 shirt pairings, jackets and suits. Mix any shirt, trouser and jacket.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
+    <!--pwa-->
+    <link rel="manifest" href="./manifest.webmanifest">
+    <meta name="theme-color" content="#15171C">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Combos">
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+    <!--/pwa-->
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+    <!--pwa--><script>if ("serviceWorker" in navigator && location.protocol === "https:" || location.hostname === "localhost") addEventListener("load", function () { navigator.serviceWorker && navigator.serviceWorker.register("./sw.js").catch(function () {}) })</script><!--/pwa-->
+  </body>
+</html>
