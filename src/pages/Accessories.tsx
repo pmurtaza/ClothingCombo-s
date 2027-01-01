@@ -1,15 +1,18 @@
 import { useMemo, useState } from 'react'
 import { Check } from 'lucide-react'
 import { PageHead, Stage } from '@/components/shared'
-import { FAMS, SH, TR } from '@/lib/data'
-import { byN, famTs, pad } from '@/lib/outfit'
+import { SH } from '@/lib/data'
+import { byN, jackets } from '@/lib/outfit'
+import { BOTTOMS, TOPS, TOPS_FOR, jacketOk, tieOk, type Kind, type TopId } from '@/lib/bottoms'
+import { SHOE_GUIDE, shoeById } from '@/lib/shoes'
+import { bottomArt, shoesArt } from '@/lib/art'
+import { resolve, type Look } from '@/lib/look'
+import { BottomPicker, Pic, ShoePicker } from '@/components/outfit'
 import {
-  ACC_COLORS, LEATHERS, METALS, PAGE_COLORS, PRESETS, RULES,
-  accSvg, colorName, describe, isRecommended, leatherOf, leatherRecs, metalOf, metalRec, pocketRecs, presetMix, recommend, sockRec, tieRecs,
+  ACC_COLORS, METALS, PAGE_COLORS, PRESETS, RULES,
+  accSvg, beltFor, colorName, describe, isRecommended, metalOf, nounOf, metalRec, pocketRecs, presetMix, recommend, sockRec, tieRecs,
   type Mix, type Overrides, type Rec, type Swatch,
 } from '@/lib/accessories'
-
-const selectCls = 'h-12 w-full max-w-md rounded-sm border border-input bg-card px-3 text-base text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary'
 
 const uniq = (list: Swatch[]) => list.filter((c, i) => list.findIndex((x) => x.hex === c.hex) === i)
 
@@ -47,38 +50,56 @@ function SwatchRow({ options, recs, value, onPick, label }: { options: Swatch[];
   )
 }
 
-export default function AccessoriesPage() {
-  const [tn, setTn] = useState(1)
-  const [shirt, setShirt] = useState(TR[0].shirts[0])
-  const [jacket, setJacket] = useState(true)
-  const [tie, setTie] = useState(true)
-  const [over, setOver] = useState<Overrides>({})
+export default function AccessoriesPage({ look, fresh, toBuilder }: { look: Look; fresh: boolean; toBuilder: (l: Look) => void }) {
+  // Carry on with the outfit from the builder; a first-time visitor sees a full jacket-and-tie example.
+  const [start] = useState(() => resolve(look))
+  const [tn, setTn] = useState(start.t.n)
+  const [wantKind, setKind] = useState<Kind>(start.kind)
+  const [shirt, setShirt] = useState(start.s)
+  const [wantTop, setTop] = useState<TopId>(start.top)
+  const [jacketKey, setJacketKey] = useState<string | undefined>(start.jacket.hex ? start.jacket.key : undefined)
+  const [wantJacket, setJacket] = useState(fresh || !!start.jacket.hex)
+  const [wantTie, setTie] = useState(fresh || !!start.jacket.hex)
+  const [over, setOver] = useState<Overrides>(look.f ? { shoe: look.f } : {})
 
+  const mix: Mix = { ...recommend(tn, shirt, wantJacket, wantTie, wantKind, wantTop, jacketKey), ...over }
   const t = byN(tn)
-  const mix: Mix = useMemo(() => ({ ...recommend(tn, shirt, jacket, tie), ...over }), [tn, shirt, jacket, tie, over])
-  const svg = useMemo(() => accSvg(mix), [mix])
+  const { kind, top, jacket, tie } = mix
+  const dressy = jacket || tie
+  const svg = accSvg(mix)
   const rec = isRecommended(mix)
 
-  const lRecs = leatherRecs(t, jacket)
-  const mRec = metalRec(t)
-  const tRecs = useMemo(() => tieRecs(t, shirt), [t, shirt])
-  const pRecs = useMemo(() => pocketRecs(t, shirt, tie, mix.tieC), [t, shirt, tie, mix.tieC])
-  const sRec = sockRec(t)
+  const belt = beltFor(mix.shoe, t, kind)
+  const mRec = metalRec(t, nounOf(kind))
+  const tRecs = tieRecs(t, shirt)
+  const pRecs = pocketRecs(t, shirt, tie, mix.tieC, jacketKey)
+  const sRec = sockRec(t, kind)
   const tieOpts = uniq([...tRecs, ...ACC_COLORS])
   const pocketOpts = uniq([...pRecs, ...ACC_COLORS])
   const sockOpts = uniq([sRec, ...ACC_COLORS])
 
-  const setT = (n: number) => {
+  const setBottom = (n: number, k: Kind) => {
     const nt = byN(n)
     setTn(n)
+    setKind(k)
     setShirt(nt.shirts.includes(shirt) ? shirt : nt.shirts[0])
+    setJacketKey(undefined)
     setOver({})
+  }
+  const pickKind = (k: Kind) => {
+    if (k !== kind) setBottom((BOTTOMS[k].find((x) => x.n === tn) || BOTTOMS[k].find((x) => x.name === t.name) || BOTTOMS[k][0]).n, k)
+  }
+  const tryGuide = (g: (typeof SHOE_GUIDE)[number], shoe: string) => {
+    setBottom(g.t, g.k)
+    setJacket(false); setTie(false)
+    setOver({ shoe })
+    window.scrollTo({ top: 0 })
   }
   const pick = (patch: Overrides) => setOver((o) => ({ ...o, ...patch }))
   const load = (i: number) => {
     const m = presetMix(PRESETS[i])
-    setTn(m.t); setShirt(m.s); setJacket(m.jacket); setTie(m.tie)
-    setOver({ leather: m.leather, metal: m.metal, tieC: m.tieC, pocket: m.pocket, sock: m.sock })
+    setTn(m.t); setKind(m.kind); setShirt(m.s); setTop(m.top); setJacketKey(undefined); setJacket(m.jacket); setTie(m.tie)
+    setOver({ shoe: m.shoe, metal: m.metal, tieC: m.tieC, pocket: m.pocket, sock: m.sock })
     window.scrollTo({ top: 0 })
   }
 
@@ -86,15 +107,13 @@ export default function AccessoriesPage() {
     const hit = list.find((r) => r.hex === value)
     return hit ? hit.reason : `Your own pick. The rules suggest ${first}.`
   }
-  const leatherReason = lRecs.find((l) => l.key === mix.leather)?.reason || `Your own pick. The rules suggest ${lRecs[0].key === 'white' ? 'white sneakers' : leatherOf(lRecs[0].key).name.toLowerCase()}.`
   const metalReason = mix.metal === mRec.key ? mRec.reason : `Your own pick. The rules suggest ${metalOf(mRec.key).name.toLowerCase()}.`
-  const lt = leatherOf(mix.leather)
   const line = describe(mix)
 
   return (
     <>
-      <PageHead kicker="Accessories" title="Belt, shoes, watch and the rest" colors={PAGE_COLORS}>
-        <p className="mt-3 max-w-xl text-muted-foreground">Pick trousers and a shirt, then see which leather, metal and colours finish the look. Every pick comes with a reason, and you can change any of them.</p>
+      <PageHead kicker="Accessories" title="Shoes, belt, watch and the rest" colors={PAGE_COLORS}>
+        <p className="mt-3 max-w-xl text-muted-foreground">Pick what you are wearing, then see which shoes, belt, watch and colours finish the look. Every pick comes with a reason, and you can change any of them.</p>
       </PageHead>
 
       <section className="border-b" aria-label="Accessories mixer">
@@ -102,8 +121,8 @@ export default function AccessoriesPage() {
           <div id="accFigure" className="sticky top-[57px] z-10 -mx-4 bg-background px-4 py-3 sm:-mx-8 sm:px-8 md:top-[76px] md:z-0 md:mx-0 md:self-start md:p-0">
             <div className="relative">
               <Stage svg={svg} label={line} className="h-[36vh] min-h-[220px] w-full p-2 md:h-auto md:aspect-[5/6] md:max-h-[640px] md:p-6" />
-              <span className={`absolute bottom-2 right-2 px-2 py-1 text-[13px] font-semibold ${rec ? 'bg-black text-white' : 'bg-white text-black'}`} role="status">
-                {rec ? 'Recommended match' : 'Your own mix'}
+              <span className={`absolute bottom-2 left-2 px-2 py-1 text-[13px] font-semibold ${rec ? 'bg-black text-white' : 'bg-white text-black'}`} role="status">
+                {rec ? 'Recommended' : 'Your own mix'}
               </span>
             </div>
           </div>
@@ -112,55 +131,48 @@ export default function AccessoriesPage() {
             <p className="text-sm font-medium text-primary">Accessory mixer</p>
             <p id="accLine" className="font-display mt-1 text-[22px] font-bold leading-tight sm:text-[28px]">{line}</p>
 
-            <label htmlFor="accTrousers" className="mt-6 block text-sm font-semibold">Trousers</label>
-            <div className="mt-2">
-              <select id="accTrousers" className={selectCls} value={tn} onChange={(e) => setT(+e.target.value)}>
-                {FAMS.map((f) => (
-                  <optgroup key={f.id} label={f.name}>
-                    {famTs(f.id).map((x) => (
-                      <option key={x.n} value={x.n}>{`#${pad(x.n)} ${x.name}`}</option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
-            </div>
+            <div className="mt-6"><BottomPicker id="accTrousers" t={t} kind={kind} onKind={pickKind} onColor={(n) => setBottom(n, kind)} /></div>
 
-            <h2 className="mt-6 text-sm font-semibold">Shirt</h2>
-            <div className="mt-2 flex flex-wrap gap-1" role="group" aria-label="Shirt">
+            <h2 className="mt-6 text-sm font-semibold">{TOPS[top].name}</h2>
+            {TOPS_FOR[kind].length > 1 && (
+              <div className="mt-2 flex w-fit max-w-full flex-wrap border" role="group" aria-label="Type of top">
+                {TOPS_FOR[kind].map((g) => (
+                  <button key={g} type="button" onClick={() => setTop(g)} aria-pressed={g === top} className={`min-h-[44px] px-3 text-sm font-medium ${g === top ? 'bg-foreground text-background' : ''}`}>{TOPS[g].name}</button>
+                ))}
+              </div>
+            )}
+            <div className="mt-2 flex flex-wrap gap-1" role="group" aria-label={`${TOPS[top].name} colour`}>
               {t.shirts.map((nm) => (
-                <button key={nm} type="button" onClick={() => setShirt(nm)} aria-pressed={nm === shirt} className="grid min-h-[44px] w-[70px] justify-items-center gap-1 px-0.5 py-1 text-center text-[13px] leading-tight">
+                <button key={nm} type="button" onClick={() => { setShirt(nm); setTop(top) }} aria-pressed={nm === shirt} className="grid min-h-[44px] w-[70px] justify-items-center gap-1 px-0.5 py-1 text-center text-[13px] leading-tight">
                   <span className={`h-11 w-11 border ${nm === shirt ? 'outline outline-2 outline-offset-2 outline-primary' : ''}`} style={{ background: SH[nm] }} />
                   <span className={nm === shirt ? 'font-semibold' : 'text-muted-foreground'}>{nm}</span>
                 </button>
               ))}
             </div>
 
-            <div className="mt-6 flex flex-wrap gap-3">
-              <Toggle label="Jacket" on={jacket} set={setJacket} />
-              <Toggle label="Tie" on={tie} set={setTie} />
-            </div>
+            {jacketOk(kind) ? (
+              <div className="mt-6 flex flex-wrap gap-3">
+                <Toggle label="Jacket" on={jacket} set={setJacket} />
+                {tieOk(kind, top) && <Toggle label="Tie" on={tie} set={setTie} />}
+              </div>
+            ) : <Reason text="Track pants are worn without a belt, tie, pocket square or blazer, so those are left out." />}
 
-            <h2 className="mt-8 text-sm font-semibold">Belt and shoes</h2>
-            <div className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2">
-              {LEATHERS.map((l) => {
-                const r = lRecs.some((x) => x.key === l.key)
-                const on = l.key === mix.leather
-                return (
-                  <button key={l.key} type="button" onClick={() => pick({ leather: l.key })} aria-pressed={on} className={`flex min-h-[52px] items-center gap-2 border px-2 py-1.5 text-left ${on ? 'border-primary bg-secondary outline outline-1 outline-primary' : 'bg-card'}`}>
-                    <span className="h-7 w-7 flex-none border" style={{ background: l.shoe }} />
-                    <span className="text-sm font-semibold leading-tight">
-                      {l.name}
-                      {r && <span className="sr-only"> (recommended)</span>}
-                      {r && <Check className="ml-1 inline h-3 w-3 text-primary" aria-hidden="true" />}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-            <Reason text={leatherReason} />
+            <ShoePicker t={t} kind={kind} dressy={dressy} value={mix.shoe} onPick={(shoe) => pick({ shoe })} />
+
+            {belt && (
+              <>
+                <h2 className="mt-6 text-sm font-semibold">Belt</h2>
+                <div className="mt-2 flex items-center gap-3 border bg-card p-2" id="accBelt">
+                  <span className="h-4 w-20 flex-none border" style={{ background: belt.leather.belt }} aria-hidden="true" />
+                  <span className="text-sm font-semibold leading-tight">{belt.leather.name}</span>
+                </div>
+                <Reason text={belt.reason} />
+              </>
+            )}
 
             <h2 className="mt-6 text-sm font-semibold">Watch</h2>
-            <div className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2">
+            {!belt && <Reason text="A sports watch with a rubber strap suits track pants better than a dress watch." />}
+            {belt && <><div className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2">
               {METALS.map((m) => {
                 const on = m.key === mix.metal
                 return (
@@ -175,7 +187,7 @@ export default function AccessoriesPage() {
                 )
               })}
             </div>
-            <Reason text={`${metalReason} The strap is ${mix.leather === 'white' ? 'tan canvas' : lt.name.toLowerCase()}, matching the belt.`} />
+            <Reason text={`${metalReason} The strap is ${belt.leather.name.toLowerCase()}, matching the belt.`} /></>}
 
             {tie && (
               <>
@@ -197,7 +209,36 @@ export default function AccessoriesPage() {
             <SwatchRow label="Sock colour" options={sockOpts} recs={[sRec]} value={mix.sock} onPick={(h) => pick({ sock: h })} />
             <Reason text={mix.sock === sRec.hex ? sRec.reason : `Your own pick (${colorName(mix.sock).toLowerCase()}). The rules suggest a shade darker than the trousers.`} />
 
-            <button type="button" onClick={() => setOver({})} className="mt-6 min-h-[44px] border px-4 text-sm font-medium">Reset to recommended</button>
+            <div className="mt-6 flex flex-wrap gap-2">
+              <button type="button" onClick={() => setOver({})} className="min-h-[44px] border px-4 text-sm font-medium">Reset to recommended</button>
+              <button type="button" onClick={() => toBuilder({ t: tn, s: shirt, b: jacket ? jacketKey || jackets(t)[1].key : 'None', k: kind, g: top, f: mix.shoe })} className="min-h-[44px] bg-foreground px-4 text-sm font-medium text-background">Open in the builder</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="border-b" aria-label="Shoe guide">
+        <div className="mx-auto max-w-[1180px] px-4 py-8 sm:px-8 sm:py-10">
+          <h2 className="font-display text-[28px] font-bold leading-tight sm:text-[36px]">The right shoes for every bottom</h2>
+          <p className="mt-2 max-w-xl text-muted-foreground">Three pairs that cover most days for each type. Tap one to try it in the mixer.</p>
+          <div id="shoeGuide" className="mt-4">
+            {SHOE_GUIDE.map((g) => (
+              <article key={g.k} className="grid gap-x-6 gap-y-3 border-t py-5 md:grid-cols-[190px_minmax(0,1fr)] md:items-center">
+                <div className="flex items-center gap-4 md:block">
+                  <div className="stage aspect-[212/192] w-24 flex-none p-1 md:w-full md:p-2"><Pic src={bottomArt(g.k, byN(g.t).hex)} /></div>
+                  <h3 className="font-display text-[24px] font-bold leading-tight md:mt-2">{g.title}</h3>
+                </div>
+                <div className="grid grid-cols-3 gap-2 sm:gap-4">
+                  {g.shoes.map(([id, note]) => (
+                    <button key={id} type="button" onClick={() => tryGuide(g, id)} aria-label={`${shoeById(id).name} with ${g.title.toLowerCase()}. ${note} Try in the mixer`} className="group block self-start text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                      <span className="stage block aspect-[258/178] border border-transparent p-1 group-hover:border-primary sm:p-3"><Pic src={shoesArt(shoeById(id))} /></span>
+                      <span className="mt-1.5 block text-[14px] font-semibold leading-tight">{shoeById(id).name}</span>
+                      <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{note}</span>
+                    </button>
+                  ))}
+                </div>
+              </article>
+            ))}
           </div>
         </div>
       </section>
@@ -205,7 +246,7 @@ export default function AccessoriesPage() {
       <section className="border-b" aria-label="Preset looks">
         <div className="mx-auto max-w-[1180px] px-4 py-8 sm:px-8 sm:py-10">
           <h2 className="font-display text-[28px] font-bold leading-tight sm:text-[36px]">Preset looks</h2>
-          <p className="mt-2 max-w-xl text-muted-foreground">Ten finished accessory sets, from formal to casual. Tap one to load it into the mixer.</p>
+          <p className="mt-2 max-w-xl text-muted-foreground">Twelve finished accessory sets, from formal to casual. Tap one to load it into the mixer.</p>
           <div id="accPresets" className="mt-6 grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-x-3 gap-y-6">
             {PRESETS.map((p, i) => (
               <PresetTile key={p.name} i={i} onOpen={load} />
