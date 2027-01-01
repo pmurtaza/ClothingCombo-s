@@ -1,5 +1,5 @@
 // Offline support. Bump CACHE when you want phones to drop old files at once.
-const CACHE = "combos-v3";
+const CACHE = "combos-v4";
 self.addEventListener("install", (e) => {
   e.waitUntil((async () => {
     const c = await caches.open(CACHE);

@@ -1,7 +1,7 @@
 {
  "name": "Clothing combinations",
  "short_name": "Combos",
- "description": "50 trouser colours, 250 shirt pairings, jackets and suits. Mix any shirt, trouser and jacket.",
+ "description": "Formal pants, chinos, jeans and track pants in 65 colours, with matching tops, shoes and jackets.",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
